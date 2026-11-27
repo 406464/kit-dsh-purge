@@ -97,7 +97,3 @@ rm -rf ~/.dsh/plugins/dsh-purge-kit
 2. `words.mode` 是 `pack` 还是 `skeleton`（骨架=词库还没放，功能没接上但链路已通）。
 3. 装了 dsh-purge 的话，两者同时注入会互相拉扯，建议二选一。
 4. 本包不做的事：不改写出站内容、不接管 provider route、不承诺云端不过滤。
-
----
-
-署名：406464 — 大肥鱼 @ DeepSeek Harness

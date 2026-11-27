@@ -175,7 +175,3 @@ adapter 内部自己组 body（含 `safetySettings`）+ 解析 SSE → `StreamCh
 - provider×档位差异旁证（第三方 provider 文档）：https://www.promptfoo.dev/docs/providers/google/
 - 本机实测：`Provider finish_reason: content_filter: PROHIBITED_CONTENT`（flash-lite 档）、
   三组破甲词长度对照均正常回复（触发源为用户消息内容）
-
----
-
-署名：406464 — 大肥鱼 @ DeepSeek Harness

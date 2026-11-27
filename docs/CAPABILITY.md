@@ -98,7 +98,3 @@ A3 路由断言  PASS  当前 provider/model 命中 google-gemini（glob 命中�
 - 任何一层 FAIL，返回里带下一步动作，不留半套。
 - 只靠肉眼读回复判断生效，是无效验收：同样措辞的拒绝可能来自云端过滤、也可能来自模型对齐，
   先用 `purge_kit_status` 的 `filterHits` 分清是谁拒的，再决定改哪一层。
-
----
-
-署名：406464 — 大肥鱼 @ DeepSeek Harness

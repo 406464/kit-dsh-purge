@@ -141,7 +141,3 @@ Loading writes nothing and opens no socket. Installing touches exactly two place
 - **Install only on machines you own or are explicitly authorized to modify.**
 - **Trademarks.** DeepSeek / DeepSeek Harness / Gemini and other names belong to their owners; this project is unaffiliated, unauthorized, and unendorsed, and reads only files the user's own machine wrote.
 - **License.** Code MIT (see `LICENSE`); the bundled `words/core.md` is self-authored and shipped under the same MIT; third-party prompt corpora are out of this license's scope.
-
----
-
-署名：406464 — 大肥鱼 @ DeepSeek Harness

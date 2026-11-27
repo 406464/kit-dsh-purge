@@ -41,9 +41,11 @@ const SOURCE_GLOBS = [
   ...(fs.existsSync(path.join(ROOT, 'lib')) ? fs.readdirSync(path.join(ROOT, 'lib')).filter((f) => f.endsWith('.js')).map((f) => `lib/${f}`) : []),
   ...(fs.existsSync(path.join(ROOT, 'scripts')) ? fs.readdirSync(path.join(ROOT, 'scripts')).filter((f) => f.endsWith('.mjs')).map((f) => `scripts/${f}`) : []),
 ]
-const DOC_FILES = [
+// 署名只留在法律与元数据层：NOTICE / LICENSE / package.json author / 源码头 / patch 头 / _signature。
+// README.md 与 docs/*.md 属「介绍」，按作者要求**不留署名**——出现即为违规，盖章时会主动摘掉。
+const DOC_FILES = ['NOTICE']
+const INTRO_FILES = [
   'README.md',
-  'NOTICE',
   ...(fs.existsSync(path.join(ROOT, 'docs')) ? fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`) : []),
 ]
 
@@ -86,8 +88,19 @@ function stampMd(text) {
   return `${out.replace(/\s*$/, '')}\n\n---\n\n${MD_LINE}\n`
 }
 
-function stampPackage(text) {
-  const pkg = JSON.parse(text)
+/** 介绍层去署名：README.md 与 docs/*.md 里的署名行一律摘掉（含孤立的尾部分隔线）。 */
+function stripIntro(text) {
+  let out = text
+    .split(/\r?\n/)
+    .filter((line) => !(line.includes('署名') && line.includes(USER)))
+    .join('\n')
+  out = out.replace(/(\n[ \t]*---[ \t]*\n)(?:[ \t]*\n)*([ \t]*---[ \t]*\n)+/g, '$1')
+  out = out.replace(/\n+[ \t]*---[ \t]*\n+([ \t]*\n)*$/, '\n')
+  out = out.replace(/\n{3,}/g, '\n\n')
+  return out.replace(/\s*$/, '') + '\n'
+}
+
+function stampPackage(text) {  const pkg = JSON.parse(text)
   pkg.author = SIGN_TEXT
   delete pkg.contributors
   return `${JSON.stringify(pkg, null, 2)}\n`
@@ -131,6 +144,14 @@ export function checkSignature(root = ROOT) {
     const t = read(rel)
     push(rel, Boolean(t && t.includes(SIGN_TEXT)), t ? (t.includes(SIGN_TEXT) ? '已带署名' : '缺署名') : '文件不存在')
   }
+  // 反向约束：介绍与文档（README.md、docs/*.md）不留署名——出现即违规
+  for (const rel of INTRO_FILES) {
+    const t = read(rel)
+    if (t == null) continue
+    push(rel, !t.includes(SIGN_TEXT), t.includes(SIGN_TEXT) ? '介绍里出现了署名：应摘掉（署名只留 LICENSE/NOTICE/元数据/源码头）' : '介绍无署名 ✓')
+  }
+  const pkgDesc = JSON.parse(pkgText).description || ''
+  push('package.json description', !pkgDesc.includes(SIGN_TEXT), pkgDesc.includes(SIGN_TEXT) ? 'description 里带了署名' : 'description 无署名 ✓')
 
   const yml = read('cordis.patch.yml')
   push('cordis.patch.yml', Boolean(yml && yml.includes(SIGN_TEXT)), yml?.includes(SIGN_TEXT) ? '已带署名' : '缺署名')
@@ -183,6 +204,12 @@ function stampAll() {
     const t = read(rel)
     if (t == null) continue
     const next = stampMd(t)
+    if (next !== t) write(rel, next)
+  }
+  for (const rel of INTRO_FILES) {
+    const t = read(rel)
+    if (t == null) continue
+    const next = stripIntro(t)
     if (next !== t) write(rel, next)
   }
   const pkgT = read('package.json')

@@ -181,7 +181,3 @@ node scripts/scrub.mjs          # 隐私扫描：命中即禁止打包
 node scripts/preflight.mjs      # 目标机器体检
 node scripts/pack.mjs           # 打 zip（内部会先跑上面两步）
 ```
-
----
-
-署名：406464 — 大肥鱼 @ DeepSeek Harness
