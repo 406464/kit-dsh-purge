@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+*.bak
+*.bak-*
+.DS_Store
+Thumbs.db
+*.tmp
+words/local/
+profiles/local/
+!words/core.md

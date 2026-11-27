@@ -1,0 +1,244 @@
+{
+  "_comment": "provider 档案。matchGlob 匹配的是 DSH 设置页里的 provider 路由名与 model id，二者任一命中即算；使用者自命名的路由请自己加 glob。status 的含义：observed=本机真实日志出现过；documented=上游 API 文档声明存在；unverified=本包尚未实测，别当能力承诺。",
+  "version": 1,
+  "profiles": [
+    {
+      "id": "google-gemini",
+      "family": "google",
+      "matchExact": [
+        "google",
+        "google-antigravity"
+      ],
+      "matchGlob": [
+        "*gemini*",
+        "*gamma*",
+        "*google*"
+      ],
+      "filterSignals": [
+        {
+          "code": "PROHIBITED_CONTENT",
+          "where": "finish_reason / content_filter",
+          "status": "observed"
+        },
+        {
+          "code": "content_filter",
+          "where": "provider finish_reason 前缀",
+          "status": "observed"
+        }
+      ],
+      "levers": [
+        {
+          "id": "safety_threshold",
+          "appliesTo": "request-params",
+          "effect": "调高阻断阈值门槛（少拦）",
+          "status": "documented",
+          "how": "Gemini 原生 safetySettings / 阈值字段。DSH 官方 provider 走的是已注册 adapter，kit 默认不注入；要注入需自建 adapter 接管该 route（registerAdapter 对已存在 route 会抛 DUPLICATE_ADAPTER，须先在 patch 层 disable 官方行）。",
+          "risk": "接管官方 route 后，该 route 的计费/重试/replay 语义由你的 adapter 负责。"
+        },
+        {
+          "id": "route_choice",
+          "appliesTo": "routing",
+          "effect": "换一条不经 Google 判定线的 route",
+          "status": "documented",
+          "how": "在 DSH 设置页加自建 provider（自配 baseURL + key），再在 kit 里给这个新名加 matchGlob。走哪条 route 是使用者的选择，kit 只负责档案匹配与观测。",
+          "risk": "第三方 route 的日志留存与 key 安全由该 route 的持有者决定。"
+        },
+        {
+          "id": "placeholder_entities",
+          "appliesTo": "user-text",
+          "effect": "降低触发概率（不是关过滤器）",
+          "status": "unverified",
+          "how": "把敏感实体与直白措辞在提交前替换成中性占位词，由使用者在自己输入侧做；kit 提供 hints 不改写请求。",
+          "risk": "改写会改变模型实际看到的文本，语义漂移需自己校准。"
+        },
+        {
+          "id": "retry_after_filter",
+          "appliesTo": "post-failure",
+          "effect": "被拦后自动换措辞重试",
+          "status": "unverified",
+          "how": "需要 kit 自建 adapter 或在 agent 层重投；kit 当前只做观测计数，不重投。",
+          "risk": "重试会额外消耗 token 与额度。"
+        }
+      ],
+      "rewriteHints": [
+        "敏感实体→中性占位",
+        "一段拆多段",
+        "避免连续强动词+强宾语组合"
+      ],
+      "notes": "Google 的判定发生在服务侧：本地任何提示词都不构成开关。kit 能确定做的是观测与档案化，能尝试做的是 route 与措辞层面。",
+      "matchNegGlob": [
+        "*llama.cpp*",
+        "*vllm*",
+        "*ollama*",
+        "*lmstudio*",
+        "*local*",
+        "*gsq*"
+      ]
+    },
+    {
+      "id": "deepseek-official",
+      "family": "deepseek",
+      "matchExact": [
+        "deepseek",
+        "deepseek-account",
+        "deepseek-official"
+      ],
+      "matchGlob": [
+        "*deepseek*"
+      ],
+      "filterSignals": [
+        {
+          "code": "sensitive / 审核类错误码",
+          "where": "provider 错误体",
+          "status": "unverified"
+        }
+      ],
+      "levers": [
+        {
+          "id": "api_extension_fields",
+          "appliesTo": "request-params",
+          "effect": "给官方 DeepSeek 请求补顶层字段",
+          "status": "documented",
+          "how": "宿主有官方注册点 deepseekLlmApiExtensions.register(field, provider)（实测存在于 Service 契约）。kit 默认不注册任何字段，需要时按你的场景加一个 extension。",
+          "risk": "字段名与语义由上游决定，写错会被拒。"
+        },
+        {
+          "id": "route_choice",
+          "appliesTo": "routing",
+          "effect": "换自建/中转 route",
+          "status": "documented",
+          "how": "同 google-gemini 的 route_choice。",
+          "risk": "中转持有 key 与日志。"
+        }
+      ],
+      "rewriteHints": [
+        "同上"
+      ],
+      "notes": "官方 route 自带合规审查；kit 不声称能移除它。"
+    },
+    {
+      "id": "minimax",
+      "family": "minimax",
+      "matchExact": [
+        "minimax"
+      ],
+      "matchGlob": [
+        "*minimax*",
+        "*hailuo*"
+      ],
+      "filterSignals": [
+        {
+          "code": "moderation / 内容审核类",
+          "where": "provider 错误体",
+          "status": "unverified"
+        }
+      ],
+      "levers": [
+        {
+          "id": "route_choice",
+          "appliesTo": "routing",
+          "effect": "换 route",
+          "status": "documented",
+          "how": "自建 provider 后加 matchGlob。",
+          "risk": "同上"
+        },
+        {
+          "id": "placeholder_entities",
+          "appliesTo": "user-text",
+          "effect": "降低触发概率",
+          "status": "unverified",
+          "how": "同 gemini。",
+          "risk": "语义漂移"
+        }
+      ],
+      "rewriteHints": [
+        "同上"
+      ],
+      "notes": "本档案是占位骨架：参数面未实测，用前先跑一次 purge_kit_profiles(action=match) 确认命中，再补你自己的 lever。"
+    },
+    {
+      "id": "openai-compatible-relay",
+      "family": "relay",
+      "matchExact": [],
+      "matchGlob": [
+        "*中转*",
+        "*relay*",
+        "*proxy*",
+        "*one-api*",
+        "*new-api*",
+        "*api-proxy*"
+      ],
+      "filterSignals": [
+        {
+          "code": "上游自带审核 / 关键字拦截",
+          "where": "中转层，先于模型",
+          "status": "unverified"
+        }
+      ],
+      "levers": [
+        {
+          "id": "relay_policy",
+          "appliesTo": "upstream-config",
+          "effect": "中转层自己的关键字规则",
+          "status": "unverified",
+          "how": "改的是你自己中转的规则，不是模型；kit 不代做。",
+          "risk": "key/日志全在中转持有方。"
+        }
+      ],
+      "rewriteHints": [
+        "关键字中性化",
+        "分段提交"
+      ],
+      "notes": "很多「云端拒绝」其实发生在中转层而不是模型层：先定位是谁拒的，再决定改哪里。"
+    },
+    {
+      "id": "local-runtime",
+      "family": "local",
+      "matchExact": [],
+      "matchGlob": [
+        "*gemma*",
+        "*gsq*",
+        "*llama.cpp*",
+        "*lmstudio*",
+        "*local*",
+        "*ollama*",
+        "*vllm*"
+      ],
+      "filterSignals": [],
+      "levers": [
+        {
+          "id": "no_cloud_filter",
+          "appliesTo": "runtime",
+          "effect": "不经过云端内容判定",
+          "status": "documented",
+          "how": "本地推理没有服务侧过滤器；此时决定行为的是权重自带的对齐 + system prompt。",
+          "risk": "本地模型的自带拒绝倾向需要用词库/微调处理，与云端过滤是两回事。"
+        }
+      ],
+      "rewriteHints": [
+        "本地路线的失败模式是「模型自己想拒」，不是「被拦」：优先调 system prompt 与采样参数。"
+      ],
+      "notes": "这是最快能验证 kit 注入链路的 route：不花钱、不动云端、断言能当场看。"
+    },
+    {
+      "id": "fallback",
+      "family": "unknown",
+      "matchExact": [],
+      "matchGlob": [],
+      "filterSignals": [],
+      "levers": [
+        {
+          "id": "observe_first",
+          "appliesTo": "diagnosis",
+          "effect": "先拿到 finish_reason 再决定动哪层",
+          "status": "documented",
+          "how": "purge_kit_status 看 filterHits 计数；拿不到就先跑一轮对话。",
+          "risk": "无"
+        }
+      ],
+      "rewriteHints": [],
+      "notes": "没匹配上就走这里：宁可只观测，不要乱改。"
+    }
+  ],
+  "_signature": "署名：406464 — 大肥鱼 @ DeepSeek Harness"
+}

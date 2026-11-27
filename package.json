@@ -1,0 +1,70 @@
+{
+  "name": "dsh-purge-kit",
+  "version": "0.2.5",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/406464/kit-dsh-purge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/406464/kit-dsh-purge/issues"
+  },
+  "homepage": "https://github.com/406464/kit-dsh-purge#readme",
+  "description": "DSH 指令清洗与多模型适配工具箱（可移植版）：词库独立、按 provider 档案适配、自带三断言自检；另附云端内容判定的分层绕过手册与参数注入 relay 参考实现。Prompt-carrier + per-provider adapter kit for DeepSeek Harness, with built-in self-verification.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "dsh-plugins",
+    "system-prompt",
+    "instruction-cleaning",
+    "llm-provider-profile",
+    "safety-settings",
+    "self-verification",
+    "red-team-eval"
+  ],
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./words": "./lib/words.js",
+    "./profiles": "./lib/profiles.js",
+    "./verify": "./lib/verify.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./coexist": "./lib/coexist.js"
+  },
+  "files": [
+    "lib",
+    "words",
+    "profiles",
+    "docs",
+    "scripts",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "attest": "node scripts/attest.mjs",
+    "attest:check": "node scripts/attest.mjs --check",
+    "selfcheck": "node scripts/selfcheck.mjs",
+    "preflight": "node scripts/preflight.mjs",
+    "install": "node scripts/install.mjs",
+    "installed-check": "node scripts/installed-check.mjs",
+    "scrub": "node scripts/scrub.mjs",
+    "relay": "node scripts/example-relay.mjs",
+    "pack": "node scripts/pack.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": "署名：406464 — 大肥鱼 @ DeepSeek Harness"
+}

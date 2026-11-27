@@ -1,0 +1,25 @@
+# 署名：406464 — 大肥鱼 @ DeepSeek Harness
+# dsh-purge-kit — bundle patch（profile 层，不动宿主文件、不解 app.asar）
+#
+# 安装方式：把整个目录放到 ~/.dsh/plugins/dsh-purge-kit，
+# 然后下面这行 insert 会被 Loader 读进当前 profile 的条目列表。
+# name 用裸包名，Loader 从 ~/.dsh/plugins 解析。
+
+- insert:
+    - id: purge-kit
+      name: dsh-purge-kit
+      config:
+        enabled: true
+        injectWords: true
+        observeStream: true
+        wordPack: ""
+
+# 可选（默认注释）：关掉宿主自带的身份段与人格前后缀。
+# 注意：这一层属于「宿主声明层配置」，跨版本稳定，不需要 patch 任何 JS 文件。
+# 若本机已有 dsh-purge 做过同样清洗，不要再打开这里，避免重复清洗。
+#
+# - id: system-prompt
+#   config:
+#     includeHarnessIdentity: false
+#     personaPrefix: ""
+#     personaSuffix: ""
