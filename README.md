@@ -22,6 +22,9 @@ Declared at the profile layer only: no host JS patching, no `app.asar` unpacking
 
 The repo name and the plugin/npm name differ on purpose: an unrelated third-party repo already uses `dsh-purge-kit` as a repo name. The installable identifier stays `dsh-purge-kit`.
 
+⚠ **别买错件 / Don't grab the wrong package.** npm 上已有一个名字相近的 `dsh-purge`（他人发布的 `0.0.0-stage` 空壳），**不是**本包，也与本包无关；GitHub 上另有一个同名仓库 `ddd000555/dsh-purge-kit`，走的是完全不同的机制（宿主 JS 层 patch），也不是本项目、更不是它的 fork。要拿本包：`github.com/406464/kit-dsh-purge` 或 npm 的 `dsh-purge-kit`。
+There is an unrelated npm package `dsh-purge` (a `0.0.0-stage` stub by someone else) and an unrelated GitHub repo named `dsh-purge-kit` (different mechanism: host-JS patching). Neither is this project nor a fork of it.
+
 ## 1. 为什么有它 / Why
 
 现成的同类清洗件靠「解开宿主包 + 对宿主 JS 做精确字符串替换 + 改启动器」。代价：宿主每升一版要人工重取锚点；官方包没解开时补丁直接 0/0 不生效；使用者拿到的是一堆不可审计的混淆代码。

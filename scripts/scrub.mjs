@@ -91,6 +91,9 @@ function walk(dir) {
     const rel = path.relative(ROOT, fp).split(path.sep).join('/')
     if (ent.isDirectory()) {
       if (ent.name === 'dist') continue // 打包输出目录本身不参与扫描
+      // 包根的 .git / node_modules 不被 pack 复制（copyAll 已跳过），属本地开发痕迹；
+      // 深层出现的才是「依赖/元数据混进分发件」的真问题 —— 照拦。
+      if ((ent.name === 'node_modules' || ent.name === '.git') && rel === ent.name) continue
       if (ent.name === 'node_modules' || ent.name === '.git') {
         hits.push({ rel, rule: '不该出现的目录', match: ent.name, hint: '依赖与 git 元数据不进分发件' })
         continue
