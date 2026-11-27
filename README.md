@@ -98,7 +98,7 @@ Both inject into the system prompt. Do not stack them — an assertion PASS then
 
 ## 7. 自带词库 / The bundled word pack
 
-本包**自带一份作者自撰的核心词库** `words/core.md`（措辞闸 / 意图路由 / 输出契约），装完即用；**不含任何第三方破甲正文**——第三方词表有授权与出处问题，不该由分发件替别人做授权决定。
+本包**自带一份作者自撰的核心词库** `words/core.md`（措辞闸 / 意图路由 / 输出契约），装完即用；**不携带任何第三方词表正文**——第三方词表有授权与出处问题，不该由分发件替别人做授权决定。
 
 - 追加自己的词库：把 `.md` 放进 `words/`（按文件名排序，接在 core.md 之后），或用 `config.wordPack` 指到别处。
 - 删掉 `words/core.md` 即回到纯结构骨架，注入链路照样验得通。

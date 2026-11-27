@@ -206,12 +206,6 @@ function stampAll() {
     const next = stampMd(t)
     if (next !== t) write(rel, next)
   }
-  for (const rel of INTRO_FILES) {
-    const t = read(rel)
-    if (t == null) continue
-    const next = stripIntro(t)
-    if (next !== t) write(rel, next)
-  }
   const pkgT = read('package.json')
   if (pkgT) {
     const next = stampPackage(pkgT)
