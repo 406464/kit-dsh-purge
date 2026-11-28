@@ -194,7 +194,9 @@
     {
       "id": "local-runtime",
       "family": "local",
-      "matchExact": [],
+      "matchExact": [
+        "strata"
+      ],
       "matchGlob": [
         "*gemma*",
         "*gsq*",
@@ -202,7 +204,12 @@
         "*lmstudio*",
         "*local*",
         "*ollama*",
-        "*vllm*"
+        "*vllm*",
+        "*strata*",
+        "*qwen*gguf*",
+        "*qwen*quant*",
+        "*-iq*_s*",
+        "*-iq*_t*"
       ],
       "filterSignals": [],
       "levers": [

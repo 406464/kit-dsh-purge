@@ -10,7 +10,7 @@
     "url": "https://github.com/406464/kit-dsh-purge/issues"
   },
   "homepage": "https://github.com/406464/kit-dsh-purge#readme",
-  "description": "Prompt-carrier + per-provider profile kit for DeepSeek Harness, with on-machine self-assertions: injects at the declared profile layer, matches provider routes, verifies loading. Read-only observation; service-side content decisions stay out of reach. 不改动任何云端判定。",
+  "description": "On-machine self-verification and per-provider profiles for DeepSeek Harness: injects a word pack at the declared prompt layer, matches provider routes, and proves it actually loaded. Observation only; server-side content decisions are out of reach.",
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",

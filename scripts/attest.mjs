@@ -45,7 +45,8 @@ const SOURCE_GLOBS = [
 // README.md 与 docs/*.md 属「介绍」，按作者要求**不留署名**——出现即为违规，盖章时会主动摘掉。
 const DOC_FILES = ['NOTICE']
 const INTRO_FILES = [
-  'README.md',
+  // 介绍面：任何 README*.md（含 README.zh.md），外加 docs/*.md
+  ...fs.readdirSync(ROOT).filter((f) => /^README.*\.md$/.test(f)),
   ...(fs.existsSync(path.join(ROOT, 'docs')) ? fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`) : []),
 ]
 

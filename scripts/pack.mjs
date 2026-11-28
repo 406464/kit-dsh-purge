@@ -36,7 +36,7 @@ if (self.status !== 0) {
 fs.mkdirSync(dist, { recursive: true })
 if (fs.existsSync(out)) fs.rmSync(out)
 
-const include = ['package.json', 'cordis.patch.yml', 'README.md', 'LICENSE', 'NOTICE', 'lib', 'words', 'profiles', 'docs', 'scripts']
+const include = ['package.json', 'cordis.patch.yml', 'README.md', 'README.zh.md', 'LICENSE', 'NOTICE', 'lib', 'words', 'profiles', 'docs', 'scripts']
 const present = include.filter((n) => fs.existsSync(path.join(ROOT, n)))
 
 // 暂存成 <包名>/ 一层，解压即得到 ~/.dsh/plugins 能直接放的目录（与 INSTALL.md 的 cp -r 对齐）

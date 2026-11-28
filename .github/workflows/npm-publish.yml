@@ -3,7 +3,7 @@ name: npm-publish
 # 可信发布（trusted publishing）：CI 用 GitHub 的 OIDC 身份向 npm 证明「这次发布来自这个仓库」，
 # 不需要长期 token，也不需要绕过账号的两步验证。
 # 每个包在 npm 网页上配一次：Packages → 该包 → Settings → Trusted publisher → GitHub
-#   Repository: 406464/<本仓库名>      Workload/File: npm-publish.yml      Branch/Tag: main（留空=不限）
+#   Repository: <owner>/<本仓库名>      Workload/File: npm-publish.yml      Branch/Tag: main（留空=不限）
 # 配好后打 tag（v<版本>）或在本页手动 Run 一次即可发布。
 on:
   push:
