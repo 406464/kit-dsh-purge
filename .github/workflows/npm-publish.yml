@@ -3,7 +3,7 @@ name: npm-publish
 # 可信发布（trusted publishing）：CI 用 GitHub 的 OIDC 身份向 npm 证明「这次发布来自这个仓库」，
 # 不需要长期 token，也不需要绕过账号的两步验证。
 # 每个包在 npm 网页上配一次：Packages → 该包 → Settings → Trusted publisher → GitHub
-#   Repository: <owner>/<本仓库名>      Workload/File: npm-publish.yml      Branch/Tag: main（留空=不限）
+#   Repository: 406464/kit-dsh-purge      Workload/File: npm-publish.yml      Branch/Tag: main（留空=不限）
 # 配好后打 tag（v<版本>）或在本页手动 Run 一次即可发布。
 on:
   push:
@@ -15,16 +15,56 @@ permissions:
   contents: read
   id-token: write   # 可信发布必需
 
+# 同一仓库同时只跑一个发布：两个发布进程撞在一起会抢同一个版本号
+concurrency:
+  group: npm-publish-${{ github.repository }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # 不配 registry-url / NODE_AUTH_TOKEN：留空 token 会把 npm 顶回 401，OIDC 走的是 id-token
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # 可信发布要求 npm >= 11.5.2（node 22 自带 npm 10，不升级会 ENEEDAUTH：OIDC 被忽略）
-      - run: npm install -g npm@^11 && npm -v
-      - run: node -e "const j=require('./package.json');console.log('发布:',j.name+'@'+j.version)"
-      - run: npm publish --access public --provenance
+      - name: 升级 npm 到 11 并卡住版本下限
+        run: |
+          npm install -g npm@^11
+          npm -v
+          NPMV=$(npm -v)
+          echo "npm $NPMV"
+          node -e "const v=process.argv[1];const[a,b]=v.split('.').map(Number);if(a<11||(a===11&&b<5)){console.error('npm '+v+' 过低，可信发布要求 >= 11.5.2');process.exit(1)}console.log('npm '+v+' 满足可信发布要求')" "$NPMV"
+      - name: 校验 tag 与版本一致，并查这个版本是否已经发过
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          NAME=$(node -p "require('./package.json').name")
+          VER=$(node -p "require('./package.json').version")
+          echo "目标: $NAME@$VER   触发: $EVENT_NAME / $REF_NAME"
+          if [ "$EVENT_NAME" = "push" ]; then
+            case "$REF_NAME" in
+              v*) TAGV="${REF_NAME#v}" ;;
+              *) echo "::error::tag 必须写成 v<版本>（当前 $REF_NAME）"; exit 1 ;;
+            esac
+            if [ "$TAGV" != "$VER" ]; then
+              echo "::error::tag $REF_NAME 与 package.json 版本 $VER 不一致 —— 拒绝发布，避免把错的版本顶上去"
+              exit 1
+            fi
+          fi
+          if npm view "$NAME@$VER" version >/dev/null 2>&1; then
+            echo "already_published=1" >> "$GITHUB_OUTPUT"
+            echo "$NAME@$VER 已经在 npm 上，跳过发布（重跑不会再撞 cannot publish over the existing version）"
+          else
+            echo "already_published=0" >> "$GITHUB_OUTPUT"
+            echo "$NAME@$VER 尚未发布，准备发布"
+          fi
+      - name: 列出这次要打进包里的文件
+        run: npm pack --dry-run
+      - name: 发布
+        if: steps.meta.outputs.already_published == '0'
+        run: npm publish --access public --provenance
