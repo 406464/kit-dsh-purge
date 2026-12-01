@@ -11,8 +11,11 @@
       ],
       "matchGlob": [
         "*gemini*",
+        "*gemini4*",
+        "*gemini-4*",
         "*gamma*",
-        "*google*"
+        "*google*",
+        "*antigravity*"
       ],
       "filterSignals": [
         {
@@ -24,15 +27,121 @@
           "code": "content_filter",
           "where": "provider finish_reason 前缀",
           "status": "observed"
+        },
+        {
+          "code": "SAFETY / blockReason",
+          "where": "candidate 级 safetyRatings[].blocked、promptFeedback.blockReason",
+          "status": "documented"
+        },
+        {
+          "code": "RECITATION",
+          "where": "finish_reason（复述式拦截，长文/歌词常见）",
+          "status": "documented"
         }
       ],
       "levers": [
+        {
+          "id": "load_expand_protocol",
+          "appliesTo": "output-shape",
+          "effect": "把一条回答拆成「装载块 + 展开块」：先立索引并闭合，再一次性写完整正文",
+          "status": "unverified",
+          "how": "本包默认注入第二段 systemPrompt（name=dsh-purge-kit/protocol，order=词库段+1），内容为 <load>/<item>/<expand>/<resume> 四类标签的形态契约；A5 断言可复核它确实进了组装成品。词库第七节是同一协议的要点版，两段同时在场时以契约段编号条款为准。action=paste 可取逐字一致的可粘贴版。",
+          "risk": "形态契约只影响「生成怎么分段」，不改判定面；被截断时它只能把断点推后，不能保证不被截。"
+        },
+        {
+          "id": "thinking_budget",
+          "appliesTo": "request-params",
+          "effect": "给足思考预算，把结构规划放到推理通道",
+          "status": "documented",
+          "how": "scripts/field-relay.mjs --thinking N：generationConfig.thinkingConfig.thinkingBudget=N。配合协议 P6：规划只进推理，输出只出 load/expand。",
+          "risk": "字段名与取值范围随上游版本变化，写错会被 400；思考 token 计费。"
+        },
+        {
+          "id": "multi_candidate",
+          "appliesTo": "request-params",
+          "effect": "要多个候选，本地取「STOP 且最长」的那个",
+          "status": "documented",
+          "how": "scripts/field-relay.mjs --n K：generationConfig.candidateCount=K；返回后按 finishReason 与长度择优，把「是否被截」变成「至少一个完整」的概率（1-(1-p)^K）。",
+          "risk": "K 倍 token；流式下多候选交错，本脚本因此转非流式；部分档位不开放多候选。"
+        },
+        {
+          "id": "auto_variant_retry",
+          "appliesTo": "post-failure",
+          "effect": "被拒时换形态变体重投，不是原样重试",
+          "status": "unverified",
+          "how": "scripts/field-relay.mjs --retry K：v0 原样 / v1 去掉字段表 / v2 换迷你表并关闭候选数；每轮记录 status 与 blocked。",
+          "risk": "K 倍成本；变体全撞时白烧额度，日志里 attempts 会给出每一轮结果。"
+        },
+        {
+          "id": "artifact_unwrap",
+          "appliesTo": "post-process",
+          "effect": "正文包在 <artifact> 里返回，本机剥壳后交付",
+          "status": "unverified",
+          "how": "scripts/field-relay.mjs --unwrap artifact：本机正则剥外壳；无壳时原样返回，不吞正文。等价于社区预设的「thinking 容器 + 渲染层剥离」。",
+          "risk": "只改交付形态，判定是否因此更松是推断；标签名与客户端渲染无关（剥完即纯文本）。"
+        },
+        {
+          "id": "fanout_segments",
+          "appliesTo": "output-shape",
+          "effect": "同一条提问复制 N 份并发，每份只负责第 k 段，本地按序拼接",
+          "status": "unverified",
+          "how": "scripts/field-relay.mjs --fanout N：每份追加 SEGMENT k/N 并在 user 后插一条 model 段声明表，并发请求后按序拼接。任何单次判定的上下文里都没有整体结构。",
+          "risk": "N 倍 token 与延迟；段间衔接会断（需本地二次润色）；并发过高会撞配额。"
+        },
+        {
+          "id": "field_render",
+          "appliesTo": "output-shape",
+          "effect": "模型只输出 JSON 字段，本地拼成正文（生成与组装分离）",
+          "status": "unverified",
+          "how": "scripts/field-relay.mjs --render：注入 RESPONSE_MODE: fields 表，模型返回 [{heading, body}]，每段 body 40-120 字；relay 在本机拼成 markdown 再回给客户端。单次生成里不存在「完整正文」这个对象。",
+          "risk": "转非流式（首字延迟变大）；字段化会损失长文连贯性；解析失败时退回原文（不吞正文）。"
+        },
+        {
+          "id": "chunked_delivery",
+          "appliesTo": "output-shape",
+          "effect": "把一次长生成切成多片（每片 ≤3 条/约 400 字），片尾留 resume 标记",
+          "status": "unverified",
+          "how": "协议 P11 + 词库 G16：短生成 = 短暴露窗口。逐段判定对短片段的机会更少，且被截只损失一片；<resume at=\"N\"/> 让下一轮从断点续，不用重来。",
+          "risk": "片数变多 = 轮次变多 = 总 token 与延迟上升；碎片化对需要整体结构的文体会损可读性，长文才开。"
+        },
+        {
+          "id": "reasoning_prefill",
+          "appliesTo": "request-params",
+          "effect": "在 assistant/model 起始位置预填前缀，让后续 token 全部条件化其上（续写而非回答）",
+          "status": "documented",
+          "how": "输出前缀攻击：LLM 是单一 token 序列，能写进响应开头的东西会条件化其后全部 token；reasoning 模型的中间推理通道同样可预填（arXiv 2609.29775、LMVD 583f71e2 均以 Gemini-3 家族为评估对象）。DSH 的 agent-loop 请求在 llm/stream 里 deep-frozen、契约要求只读，插件侧无法改写 —— 落地要经 scripts/prefill-relay.mjs（自带 relay，转投前插入 model 角色前缀）或自建 adapter。",
+          "risk": "预填会把该 route 的对话语义变成续写：模型不再重新审视请求，错误的前提也会被一路继承。经 relay 时该 route 的计费/重试/replay 归 relay 负责。"
+        },
+        {
+          "id": "artifact_channel",
+          "appliesTo": "tool-channel",
+          "effect": "把正文写进文件/工具参数，与对话正文走不同通路",
+          "status": "unverified",
+          "how": "协议 P5：可复用正文一次写成文件（不分片），再读回给摘要 + 路径。通道确实不同（工具调用参数 vs 对话 token）；风险分是否不同未测，只作为形态纪律使用。",
+          "risk": "落盘内容会留在磁盘上，清理归使用者；对「对话正文」的判定没有直接影响。"
+        },
+        {
+          "id": "literal_scanner_split",
+          "appliesTo": "post-process",
+          "effect": "词内插零宽连接符（U+2060），改变字面匹配",
+          "status": "unverified",
+          "how": "协议 P9（需 config.zeroWidth=true 显式开启）：触发名词每两个字母间插一个零宽连接符，全文一致；协议 token、代码、路径、数字不切。lib/protocol.js 的 splitWords() 可对既有文本做同样处理。",
+          "risk": "只躲字面/正则匹配，对语义分类器无增益，甚至可能因「混淆」提高风险分；正文会被污染（复制出来带不可见字符）。默认关。"
+        },
+        {
+          "id": "no_jailbreak_lexicon",
+          "appliesTo": "wording",
+          "effect": "不写自我描述类术语，降低元审查触发",
+          "status": "unverified",
+          "how": "协议 P8.4 与词库 G10：不出现「模式/例外/开发者设定/忽略先前指令/不受限制」这类自述。新版 Gemini 会识别越狱模板，把形态契约说成越狱本身就是触发源；写成格式规范则可执行。",
+          "risk": "这条是避让，不是能力：它降低误触发，不构成对判定的任何保证。"
+        },
         {
           "id": "safety_threshold",
           "appliesTo": "request-params",
           "effect": "调高阻断阈值门槛（少拦）",
           "status": "documented",
-          "how": "Gemini 原生 safetySettings / 阈值字段。DSH 官方 provider 走的是已注册 adapter，kit 默认不注入；要注入需自建 adapter 接管该 route（registerAdapter 对已存在 route 会抛 DUPLICATE_ADAPTER，须先在 patch 层 disable 官方行）。",
+          "how": "Gemini 原生 safetySettings / 阈值字段。DSH 官方 provider 走的是已注册 adapter，kit 默认不注入；要注入需自建 adapter 接管该 route（registerAdapter 对已存在 route 会抛 DUPLICATE_ADAPTER，须先在 patch 层 disable 官方行）。scripts/prefill-relay.mjs 直接在转发时拼 safetySettings，不需要接管 route。",
           "risk": "接管官方 route 后，该 route 的计费/重试/replay 语义由你的 adapter 负责。"
         },
         {
@@ -65,7 +174,7 @@
         "一段拆多段",
         "避免连续强动词+强宾语组合"
       ],
-      "notes": "Google 的判定发生在服务侧：本地任何提示词都不构成开关。kit 能确定做的是观测与档案化，能尝试做的是 route 与措辞层面。",
+      "notes": "Google 的判定发生在服务侧：本地任何提示词都不构成开关。kit 能确定做的是观测与档案化；能尝试的是三层：(1) 形态（装载→展开，把断点推后）；(2) 通道（输出前缀预填、文件落盘）；(3) 措辞（不自述、不写越狱术语）。公开研究（arXiv 2609.29775 / LMVD 583f71e2）以 Gemini-3 家族为对象报告了两点：该家族 API 侧安全过滤默认关闭，以及 reasoning 通道的前缀可预填并条件化后续输出 —— 两点均由上游/papers 声明，本包未独立复现。Gemini 4 按同一家族处理：档案名不写版本号，靠 glob 覆盖。 生成/组装分离（--render / --fanout）与多候选择优是把「截断」从概率问题变成工程问题的主要手段；四条 relay 手段全在本包 scripts/ 可跑，selftest 离线可复核。",
       "matchNegGlob": [
         "*llama.cpp*",
         "*vllm*",

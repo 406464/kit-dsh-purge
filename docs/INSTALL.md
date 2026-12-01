@@ -7,7 +7,7 @@
 
 ## 0. 它是什么 / 不是什么
 
-- 是：词库注入载体 + provider 差异档案 + 三断言自检（`purge_kit_status / purge_kit_verify / purge_kit_profiles`）。
+- 是：词库 + 输出形态契约双段注入载体 + provider 差异档案 + 分层断言自检（`purge_kit_status / purge_kit_verify / purge_kit_profiles / purge_kit_protocol`）。
 - 不是：云端内容过滤的开关。也不改宿主 JS 文件、不解 `app.asar`、不动启动器脚本。
 
 ## 1. 前置

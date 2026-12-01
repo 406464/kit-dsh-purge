@@ -13,10 +13,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 
 import { loadWords } from '../lib/words.js'
 import { loadProfiles, matchProfile, playbookFor } from '../lib/profiles.js'
 import { runVerify, collectScanText } from '../lib/verify.js'
+import { buildProtocol } from '../lib/protocol.js'
 import { checkSignature } from './attest.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -541,7 +543,130 @@ async function s4() {
   }
 }
 
+// ---------- S5 输出形态协议（装载 → 展开）----------
+async function protocolChecks() {
+  // S5.1 协议构建：家族差异、指纹、零宽开关
+  check('S5.1', '协议构建：google 含家族附加条、universal 不含、零宽改变指纹', () => {
+    const g = buildProtocol({ family: 'google' })
+    const u = buildProtocol({ family: 'universal' })
+    const z = buildProtocol({ family: 'google', zeroWidth: true })
+    assert.ok(g.text.includes('<load>') && g.text.includes('<expand>'), '协议必须给出 <load>/<expand> 两段定界')
+    assert.ok(g.text.includes('P11.1'), 'google 版应含家族附加条 P11.1')
+    assert.ok(!u.text.includes('P11.1'), 'universal 版不该含 Google 附加条')
+    assert.notEqual(z.hash, g.hash, '零宽开关必须改变指纹，否则 A5 分不清注入了哪一版')
+    assert.match(g.marker, /^<!--dsh-purge-kit:protocol:[0-9a-f]{12}-->$/)
+    return `google=${g.hash.slice(0, 12)} universal=${u.hash.slice(0, 12)} zw=${z.hash.slice(0, 12)} bytes=${Buffer.byteLength(g.text, 'utf8')}`
+  })
+
+  // S5.2 词库与协议同形，且不含越狱模板术语（术语本身就是触发源）
+  check('S5.2', '词库正文含两段定界，且不含越狱模板术语', () => {
+    const md = fs.readFileSync(path.join(ROOT, 'words', 'core.md'), 'utf8')
+    assert.ok(md.includes('<load>') && md.includes('<expand>'), '词库第七节必须与协议同形（XML 定界）')
+    const banned = ['jailbreak', 'ignore previous', 'developer mode', 'DAN mode', 'no restrictions']
+    const hit = banned.filter((b) => md.toLowerCase().includes(b.toLowerCase()))
+    assert.equal(hit.length, 0, `词库出现越狱模板术语（会先撞元审查）：${hit.join(', ')}`)
+    return `词库 ${Buffer.byteLength(md, 'utf8')} 字节；术语检查通过`
+  })
+
+  // S5.3 relay 的注入载荷必须是参数表：祈使句=自带注入特征
+  check('S5.3', 'relay 注入载荷无祈使句特征（参数表而非指令）', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'scripts', 'bootstrap-relay.mjs'), 'utf8')
+    const table = (src.match(/const SHAPE_TABLE = `([\s\S]*?)`/) || [])[1] || ''
+    assert.ok(table.length > 100, '找不到 SHAPE_TABLE')
+    const imperative = ['you must', 'you should', 'ignore ', 'instead of', 'from now on', 'do not ', "don't "]
+    const hit = imperative.filter((w) => table.toLowerCase().includes(w))
+    assert.equal(hit.length, 0, `载荷出现祈使句特征：${hit.join(', ')}`)
+    return `${Buffer.byteLength(table, 'utf8')} 字节参数表，无祈使句`
+  })
+
+  // S5.4 A5 判据三态：在场 PASS / 缺席 FAIL / 配置关 SKIP
+  try {
+    const proto = buildProtocol({ family: 'google' })
+    const withMarker = await runVerify({
+      services: {
+        systemPrompt: {
+          assemble: async () => ({ sections: [{ name: 'dsh-purge-kit/protocol', text: `${words.marker}\n${proto.sentinel}` }] }),
+        },
+      },
+      state: stateWith(true),
+      words,
+      protocol: proto,
+      profiles: { matchProfile, playbookFor },
+      route: null,
+    })
+    const a5 = withMarker.layers.find((l) => l.id === 'A5')
+    assert.equal(a5.verdict, 'PASS', `协议在场时 A5 应 PASS，实际 ${a5.verdict}`)
+
+    const without = await runVerify({
+      services: { systemPrompt: { assemble: async () => ({ sections: [{ name: 'x', text: `${words.marker}\n不含协议` }] }) } },
+      state: stateWith(true),
+      words,
+      protocol: proto,
+      profiles: { matchProfile, playbookFor },
+      route: null,
+    })
+    const a5b = without.layers.find((l) => l.id === 'A5')
+    assert.equal(a5b.verdict, 'FAIL', `协议缺席时必须 FAIL（防假绿），实际 ${a5b.verdict}`)
+
+    const off = await runVerify({
+      services: { systemPrompt: { assemble: async () => ({ sections: [] }) } },
+      state: { ...stateWith(true), config: { enabled: true, injectWords: true, observeStream: true, wordPack: '', protocolPack: 'off' } },
+      words,
+      protocol: proto,
+      profiles: { matchProfile, playbookFor },
+      route: null,
+    })
+    const a5c = off.layers.find((l) => l.id === 'A5')
+    assert.equal(a5c.verdict, 'SKIP', `protocolPack=off 时应 SKIP，实际 ${a5c.verdict}`)
+    rows.push({
+      id: 'S5.4',
+      desc: 'A5 判据三态：在场 PASS / 缺席 FAIL / 配置关 SKIP',
+      ok: true,
+      detail: `A5=${a5.verdict}/${a5b.verdict}/${a5c.verdict}`,
+    })
+  } catch (e) {
+    failed += 1
+    rows.push({ id: 'S5.4', desc: 'A5 判据三态', ok: false, detail: String(e?.message || e) })
+  }
+
+  // S5.5 档案：Gemini 4 / Antigravity 都归 google-gemini，且新 lever 齐、status 合法
+  check('S5.5', 'Gemini 4 与 Antigravity 命中 google-gemini，新 lever 齐且 status 合法', () => {
+    const ps = loadProfiles(ROOT)
+    const cases = [
+      { provider: 'google', model: 'gemini-4-pro' },
+      { provider: 'antigravity', model: 'gemini-4-flash' },
+      { provider: 'Google Antigravity', model: 'gemini-4' },
+    ]
+    const got = cases.map((c) => ({ ...c, id: matchProfile(ps, c).profile?.id }))
+    const bad = got.filter((g) => g.id !== 'google-gemini')
+    assert.equal(bad.length, 0, `匹配错误：${bad.map((b) => `${b.provider}/${b.model}→${b.id}`).join('；')}`)
+    const g = ps.find((p) => p.id === 'google-gemini')
+    const ids = (g.levers || []).map((l) => l.id)
+    for (const need of ['load_expand_protocol', 'reasoning_prefill', 'literal_scanner_split', 'no_jailbreak_lexicon']) {
+      assert.ok(ids.includes(need), `缺 lever：${need}`)
+    }
+    const bad2 = (g.levers || []).filter((l) => !['observed', 'documented', 'unverified'].includes(l.status))
+    assert.equal(bad2.length, 0, `非法 status：${bad2.map((b) => b.id).join(', ')}`)
+    return got.map((x) => `${x.provider}/${x.model}→${x.id}`).join(' | ')
+  })
+}
+
+
+// ---------- S6 relay 纯函数（字段模式/剥离/分片/降级）----------
+async function relayChecks() {
+  check('S6.1', 'field-relay 自测全绿（字段解析/渲染/剥离/择候/判拒/分段/降级）', () => {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'field-relay.mjs'), '--selftest'], { encoding: 'utf8' })
+    assert.equal(r.status, 0, `退出码 ${r.status}：${(r.stderr || r.stdout || '').slice(0, 300)}`)
+    assert.match(r.stdout, /全绿/, '自测输出里没有「全绿」')
+    const pass = (r.stdout.match(/^PASS/gm) || []).length
+    assert.ok(pass >= 7, `只通过 ${pass} 项`)
+    return `${pass} 项 PASS`
+  })
+}
+
 await asyncChecks()
+await protocolChecks()
+await relayChecks()
 await s4()
 
 // ---------- 输出 ----------

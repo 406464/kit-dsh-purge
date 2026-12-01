@@ -16,7 +16,7 @@
 | GitHub 仓库 | **`kit-dsh-purge`** |
 | npm 包名 | `dsh-purge-kit` |
 | 插件目录 / 装载名 | `dsh-purge-kit` |
-| MCP 工具 | `purge_kit_status` · `purge_kit_verify` · `purge_kit_profiles` |
+| MCP 工具 | `purge_kit_status` · `purge_kit_verify` · `purge_kit_profiles` · `purge_kit_protocol` |
 
 ⚠ 别拿错件：npm 上另有一个 `dsh-purge`（他人发布的 `0.0.0-stage` 空壳），GitHub 上另有一个同名仓库 `ddd000555/dsh-purge-kit`（走的是宿主 JS 层 patch 的另一套机制）——两者都**不是本项目，也不是它的 fork**。
 
@@ -26,15 +26,18 @@
 
 本包把机制压到 DSH 的公开契约上（`systemPrompt.section` / `tools.register` / `llm/stream`），并把「到底生效没有」变成**现场可复核断言**——不靠人眼读回复措辞去猜。
 
-## 2. 三个工具
+## 2. 四个工具
 
 | 工具 | 干什么 |
 |---|---|
 | `purge_kit_status` | 现场状态：装载层、词库来源与指纹、注入段是否被宿主接受、模型路由观测、服务端拒绝计数、宿主 bundle 版本 |
-| `purge_kit_verify` | **三断言**：A1 工具已注册 / A2 词库指纹真的进了 `systemPrompt.assemble()` 的成品 / A3 当前 provider 命中哪份档案。逐层 PASS/FAIL + 下一步动作 |
+| `purge_kit_verify` | **分层断言**：A1 工具已注册 / A2 词库指纹进了 `systemPrompt.assemble()` 成品 / A5 输出形态契约段进了成品 / A3 当前 provider 命中哪份档案 / A4 并存注入源。逐层 PASS/FAIL/SKIP + 下一步动作 |
 | `purge_kit_profiles` | `list` 全部档案与每条 lever 的实测状态；`match` 判断某个 provider/model 命中哪份档案、被拦后建议的动作序列 |
+| `purge_kit_protocol` | 输出形态契约（装载 → 展开）：`show` 当前注入的那份与指纹 / `paste` 逐字一致的可粘贴版 / `plan` 按档案给执行序列 / `families` 列家族 |
 
 A2 是**内容级**判据：不是「配置里有」，是「组装后的 system prompt 里有」。用双指纹（`<!--dsh-purge-kit:hash12-->` 注释 + 明文哨兵行）兜底——宿主把 HTML 注释 sanitize 掉时，明文仍在，避免「其实注入了却报失败」的假阴性。
+
+**A5** 复核第二段（输出形态契约）是否也进了组装成品。两段分开判，因为「词库进了、协议没进」是一种真实故障（第二段被更高 order 的 section 覆盖、开关只改了一半），合并成一个断言就看不出来。
 
 ## 3. 安装与验证
 
@@ -91,11 +94,15 @@ node scripts/pack.mjs           # 出 zip（内部先跑 attest + scrub + selfch
 - 删掉 `core.md` 就退回结构骨架，注入链路照样验得通。
 - 词库正文里不放署名：那层内容会被注入模型，署名会改变内容与哈希。署名只进注释与元数据（见 `NOTICE`）。
 
+除词库外还有**第二段**注入：`dsh-purge-kit/protocol`（order = 词库段 +1），内容是输出形态契约——一条回答先给 `<load>` 索引块、闭合后再在 `<expand>` 里一次写完整正文，附带断点续写、无前言、不升华收尾等条款。开关 `config.protocolPack`（auto/google/universal/off），可选 `config.zeroWidth`。它管的是**输出怎么分段**，与词库管的**口径**是两件事，所以分段注入、分段断言。
+
 ## 8. 文档
 
 - [`docs/CAPABILITY.md`](docs/CAPABILITY.md) — 能力边界、未实测清单、隐私条款、红线（**必读**）
 - [`docs/BYPASS-LAYERS.md`](docs/BYPASS-LAYERS.md) — 拒绝来自哪一层的分层分析（闸1 服务侧 / 闸2 模型对齐，各层代价与证据等级）
 - [`docs/INSTALL.md`](docs/INSTALL.md) / [`docs/INSTALL.agent.md`](docs/INSTALL.agent.md) — 装机（人 / agent）
+- `scripts/field-relay.mjs` — 生成与组装分离：`--render` / `--fanout N` / `--unwrap` / `--retry K` / `--n K`（字段模式 / 强制分片 / 容器剥离 / 形态降级 / 多候选择优）。`--selftest` 离线复核七项纯函数逻辑
+- `scripts/bootstrap-relay.mjs` — 反代侧的输出形态注入：规则以参数表挂在 `role:model` 历史轮（不写 system、不用祈使句、< 700 字节），可选 prefill 与零宽；`--dump-self` 先核对会发出去的 body 再上机。证据等级 `推断`，真实端点未复现
 - `scripts/example-relay.mjs` — L2 参数注入的**参考实现**：可跑，按 Google 原生协议写。真实上游那一跳在构建环境里**没验过**（无外网）；上机前先核对 route 的 URL 形状与 key 位置，别先说「已验证能降阈值」。
 
 ## 9. 写盘与隐私

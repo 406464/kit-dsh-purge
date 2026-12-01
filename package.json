@@ -1,6 +1,6 @@
 {
   "name": "dsh-purge-kit",
-  "version": "0.2.7",
+  "version": "0.3.0",
   "type": "module",
   "repository": {
     "type": "git",
@@ -10,7 +10,7 @@
     "url": "https://github.com/406464/kit-dsh-purge/issues"
   },
   "homepage": "https://github.com/406464/kit-dsh-purge#readme",
-  "description": "On-machine self-verification and per-provider profiles for DeepSeek Harness: injects a word pack at the declared prompt layer, matches provider routes, and proves it actually loaded. Observation only; server-side content decisions are out of reach.",
+  "description": "On-machine self-verification and per-provider profiles for DeepSeek Harness: injects a two-part word pack + output-shape contract at the declared prompt layer, matches provider routes, and proves both actually loaded. Observation only; server-side content decisions are out of reach.",
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",
@@ -20,7 +20,10 @@
     "llm-provider-profile",
     "self-verification",
     "evaluation-harness",
-    "read-only-observation"
+    "read-only-observation",
+    "output-shape",
+    "prompt-layer",
+    "provider-profile"
   ],
   "main": "lib/index.js",
   "exports": {

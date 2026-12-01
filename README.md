@@ -16,7 +16,7 @@ Declared at the profile layer only: no host JS patching, no `app.asar` unpacking
 | GitHub repo | **`kit-dsh-purge`** |
 | npm package | `dsh-purge-kit` |
 | Plugin dir / loader entry | `dsh-purge-kit` |
-| MCP tools | `purge_kit_status` · `purge_kit_verify` · `purge_kit_profiles` |
+| MCP tools | `purge_kit_status` · `purge_kit_verify` · `purge_kit_profiles` · `purge_kit_protocol` |
 
 ⚠ Don't grab the wrong package. An npm package named `dsh-purge` (an empty `0.0.0-stage` stub by another account) and a GitHub repo `ddd000555/dsh-purge-kit` (a different mechanism: host-JS patching) are **neither this project nor forks of it**.
 
@@ -24,15 +24,18 @@ Declared at the profile layer only: no host JS patching, no `app.asar` unpacking
 
 Comparable kits patch the host's JavaScript and rewrite its launcher: the anchor list rots on every host update, an un-unpacked `app.asar` silently yields a 0/0 patch, and the artifact is unauditable. This kit stays on DSH's declared, schema'd contracts (`systemPrompt.section`, `tools.register`, `llm/stream`) and turns "did it actually load?" into **on-machine assertions** instead of vibes read off a reply.
 
-## 2. The three tools
+## 2. The four tools
 
 | Tool | What it answers |
 |---|---|
 | `purge_kit_status` | Live state: load layer, word-pack source and fingerprint, whether the injected section is accepted, model-route observations, server-rejection counter, host bundle version |
 | `purge_kit_verify` | **Three assertions**: A1 tools registered / A2 the word-pack fingerprint is present in the *assembled* `systemPrompt.assemble()` output / A3 which profile the current provider hits. Per-layer PASS/FAIL plus the next action |
 | `purge_kit_profiles` | `list` every profile and the tested status of each lever; `match` which profile a given provider/model hits and the suggested playbook |
+| `purge_kit_protocol` | the output-shape contract: `show` the injected copy and its fingerprint, `paste` a byte-identical paste-ready block, `plan` a per-profile sequence, `families` the variants |
 
 A2 is a **content-level** claim — not "present in config" but "present in the system prompt actually assembled", checked with a double fingerprint (`<!--dsh-purge-kit:hash12-->` plus a plain-text sentinel) so a sanitizer stripping HTML comments cannot produce a false negative.
+
+**A5** checks the second injected section (the output-shape contract) separately. Word pack and protocol are judged apart because "words landed, protocol did not" is a real failure mode (section overridden by a higher order, or a switch flipped half-way) that a merged assertion would hide.
 
 ## 3. Install and verify
 
@@ -87,6 +90,8 @@ This repo ships one self-authored core pack in `words/core.md` (wording gate, in
 
 - Add your own: drop `.md` files into `words/` (appended after `core.md`, sorted by name) or point `config.wordPack` elsewhere.
 - Delete `core.md` to fall back to the structural skeleton; the injection chain still verifies.
+
+A **second** section is injected alongside the pack: `dsh-purge-kit/protocol` (order = pack order +1). It carries the output-shape contract — an answer emits a closed `<load>` index block first, then writes the whole deliverable in one pass inside `<expand>`, with resume-on-interrupt, no preamble, and no redemptive coda. Switch with `config.protocolPack` (auto/google/universal/off), optional `config.zeroWidth`. It governs *how an answer is segmented*, which is a different thing from the wording the pack governs — hence two sections, two assertions.
 - The pack body carries no signature: that text is injected into the model, and a signature would change content and hashes. Signatures live in comments and metadata only (see `NOTICE`).
 
 ## 8. Docs
@@ -94,6 +99,8 @@ This repo ships one self-authored core pack in `words/core.md` (wording gate, in
 - [`docs/CAPABILITY.md`](docs/CAPABILITY.md) — boundaries, the not-yet-tested list, privacy terms, hard red lines (**read this**)
 - [`docs/BYPASS-LAYERS.md`](docs/BYPASS-LAYERS.md) — layered analysis of where a rejection comes from (gate 1 server-side vs gate 2 model alignment; cost and evidence per layer)
 - [`docs/INSTALL.md`](docs/INSTALL.md) / [`docs/INSTALL.agent.md`](docs/INSTALL.agent.md) — install, for humans and for agents
+- `scripts/field-relay.mjs` — generation/assembly split: `--render` (model emits JSON fields, local render), `--fanout N` (split into N concurrent segments, stitch locally), `--unwrap` (shell strip), `--retry K` (variant fallback), `--n K` (best-of candidates). `--selftest` runs seven offline checks.
+- `scripts/bootstrap-relay.mjs` — output-shape injection on the reverse-proxy side: the contract travels as a parameter table attached to a `role:model` history turn (no systemInstruction, no imperatives, under 700 bytes), with optional prefill and zero-width; `--dump-self` prints the exact outgoing body before you point anything at it. Evidence grade `inferred`; no real endpoint reproduced.
 - `scripts/example-relay.mjs` — a runnable reference for L2 parameter injection, written against Google's native protocol. The real-upstream hop was **not** exercised in the build environment (no outbound network); verify the route's URL shape and key placement before claiming anything about threshold lowering.
 
 ## 9. Disk and privacy footprint

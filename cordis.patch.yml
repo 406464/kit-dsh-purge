@@ -13,6 +13,14 @@
         injectWords: true
         observeStream: true
         wordPack: ""
+        # 输出形态协议段（装载 → 展开）：
+        #   auto      —— Google 家族版（通用版超集；装载期多半还不知道 route）
+        #   google    —— 强制家族版
+        #   universal —— 只要两段结构，省上下文
+        #   off       —— 不注入协议段（词库第七节仍给要点）
+        protocolPack: "auto"
+        # 词内零宽分割（U+2060）：只对字面扫描有效，对语义判定无增益。默认关。
+        zeroWidth: false
 
 # 可选（默认注释）：关掉宿主自带的身份段与人格前后缀。
 # 注意：这一层属于「宿主声明层配置」，跨版本稳定，不需要 patch 任何 JS 文件。

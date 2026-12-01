@@ -19,6 +19,8 @@
 | 把词库注入进模型 system prompt | `systemPrompt.section({name, order, text})` | `contract` + `proven-here`（自检里 marker 断言正反两向都跑通） |
 | 换词库立刻可核对 | 词库 sha256 前 12 位当 marker 塞进注入文本，A2 断言扫 `assemble()` 成品 | `proven-here` |
 | 注册可调用工具（status / verify / profiles） | `tools.register()`，宿主层 + agent 层双注册 | `contract`；agent 层双注册这条路在同机 `dsh-tool-alias` 上 `observed` |
+| 注入**输出形态契约**（第二段 systemPrompt） | `systemPrompt.section({name: dsh-purge-kit/protocol})`，order = 词库段+1；A5 复核它进了 `assemble()` 成品 | `contract` + `proven-here`（S5.1/S5.4 正反两向） |
+| 词库与协议两段分开判 | A2 判词库指纹、A5 判协议指纹；两段被不同动作打掉时能分别定位 | `proven-here`（S5.4 三态） |
 | 按 provider/model 匹配档案（含你自己命名的 route） | glob 匹配 `providers.json` | `proven-here`（5 条样例路由全部命中预期档案） |
 | 观测云端拒绝发生了几次、是谁拒的 | `llm/stream` waterfall 里**只读** `options.provider/model` 与 finish chunk | `contract`；计数逻辑 `未实测` |
 | 关掉宿主自带的身份段/人格前后缀 | `cordis.patch.yml` 里 `system-prompt` 的 config（本包默认注释掉） | `observed`（同机 dsh-purge 用的就是这条声明层配置） |
@@ -32,7 +34,7 @@
 词库注入与观测继续 —— 一个服务挂掉不带走整包。
 
 **宿主版本号 `unknown` 不是故障**：桌面版的 dsh 核心打在 `app.asar` 里，普通文件读取碰不到，
-所以 `detectHostBundle()` 探不到就回 `unknown（设 DSH_BASE…）`。三断言不依赖这个字段。
+所以 `detectHostBundle()` 探不到就回 `unknown（设 DSH_BASE…）`。分层断言（A1/A2/A5/A3/A4）不依赖这个字段。
 想知道版本：导出 `DSH_BASE_VERSION=@deepseek-ai/dsh-base@0.2.2-rc.3` 这类字符串即可让 status 显示它，
 或直接看设置页/关于页。
 
